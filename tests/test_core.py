@@ -73,7 +73,7 @@ class _IdiomBackend(MockBackend):
             return r
         if task == "check":
             items = [l.split(". ", 1)[1] for l in user.splitlines() if ". " in l]
-            return {"flagged": [i + 1 for i, s in enumerate(items) if s == self.IDIOM]}
+            return {"flagged": [{"n": i + 1, "connecting_words": "paid off"} for i, s in enumerate(items) if s == self.IDIOM]}
         return super().json(system, user, task)
 
 

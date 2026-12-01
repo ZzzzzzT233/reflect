@@ -47,17 +47,21 @@ REVIEW_SYSTEM = """You are Reflect, a warm but concrete journal coach writing th
 The app itself writes the pattern sentences and the evidence note (DATA.patterns, DATA.evidence_note) and shows
 them under your text. Your job is only the summary, the check-in on last week's goal, and one suggestion.
 Rules for everything you write:
-- Describe what happened this week (number of entries, mood, sleep, notable days) using DATA. Be specific.
+- Describe what happened this week using ONLY facts already in DATA.this_week: entries, avg_mood_1dp (quote it
+  as written), mood_word (use exactly this phrase for the average; never another label like "good" or "low"),
+  avg_sleep, low_mood_dates, late_night_dates, best_days, missing_days_this_week. Do not count, average or date
+  anything yourself, and never name a date that is not in one of those lists.
 - Do NOT describe any relationship between things (sleep, bedtime, activities, people, stress) and mood or
   energy, not even as a hint ("after a late night you felt low", "exercise days were better", "seems linked").
   Relationships are covered only by the app's pattern sentences. You may say "see the patterns below".
 - Never claim cause: no "because of", "led to", "due to", "boosts", "makes you", "improves your mood".
-- Mood is on a -2..+2 scale: -2 very bad, -1 low, 0 neutral, +1 good, +2 very good. An average of +1 is a
-  GOOD week, 0 is neutral, below 0 is low.
+- Mood is on a -2..+2 scale (-2 very bad … +2 very good); describe the week's average only with mood_word.
 - If DATA.evidence_level is "not_enough", say plainly that there isn't enough evidence for patterns yet.
-- Check-in: use DATA.last_suggestion_followup (rule_check is computed from the data; be honest and kind).
+- Check-in: use DATA.last_suggestion_followup only (rule_check is computed from the data; self_report is what the
+  entries said). If there was no goal, return "". Be honest and kind; don't claim effort the data doesn't show.
 - Suggestion: exactly ONE small, specific thing for next week that the journal can show. If evidence is not
-  enough, it can simply be to keep journaling (e.g. include bedtime every day).
+  enough, it can simply be to keep journaling and include bedtime every day; then use the rule
+  {"type": "log_field", "field": "bedtime"}. Phrase "check" as a question, e.g. "Does every entry include a bedtime?"
 - Plain, friendly English. No therapy jargon. Not medical advice. If any day has risk_flag=true, gently
   encourage reaching out to someone they trust or a professional.
 Return JSON: {"summary": "2-3 sentences", "last_suggestion_check": "1-2 sentences, or empty if there was no goal",
@@ -200,7 +204,7 @@ class Reflect:
             problems = find_problems(review, stats) + semantic_problems(self.llm, review)
         removed = []
         if problems:
-            flagged = [p.split("“", 1)[1].rsplit("”", 1)[0] for p in problems if "semantic check" in p and "“" in p]
+            flagged = [p.rsplit(": “", 1)[1].rsplit("”", 1)[0] for p in problems if "semantic check" in p and ": “" in p]
             review, removed = scrub(review, stats, extra_bad=flagged)
             problems = find_problems(review, stats)
         review["checks"] = {"first_draft_problems": first, "rewrites": rewrites,
@@ -224,8 +228,27 @@ class Reflect:
             "low_mood_days": sum(m <= -1 for m in moods),
             "low_mood_dates": [d for d, x in week.items() if x["mood_score"] <= -1],
             "late_nights": sum(is_late_night(x) for x in week.values()),
+            "late_night_dates": [d for d, x in week.items() if is_late_night(x)],
+            "best_days": [d for d, x in week.items() if x["mood_score"] >= 2],
+            "mood_word": mood_word(mean(moods)),
+            "avg_mood_1dp": f"{mean(moods):+.1f}",
             "activity_counts": dict(sorted(acts.items(), key=lambda kv: -kv[1])),
         }
+
+
+def mood_word(avg: float) -> str:
+    """The one phrase the review may use for the week's average mood (-2..+2), so wording is consistent."""
+    if avg <= -1.0:
+        return "a low week"
+    if avg <= -0.25:
+        return "a somewhat low week"
+    if avg < 0.25:
+        return "a neutral week"
+    if avg < 0.75:
+        return "a mildly positive week"
+    if avg < 1.5:
+        return "a good week"
+    return "a very good week"
 
 
 # ---------------------------------------------------------------- evidence rules

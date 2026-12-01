@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Final evaluation, everything in one go (needs OPENAI_API_KEY in .env; about 15-25 minutes, well under $1).
-# Results are copied to results/final/ so they can be committed. Your journal is never modified.
+# Results are copied to results/<name>/ (default: final), e.g. ./run_final_eval.sh round2. Your journal is never modified.
 set -e
 cd "$(dirname "$0")"
 python3 -m pip install -q -r requirements.txt
@@ -40,11 +40,12 @@ else
   echo "   no labels yet, skipped"
 fi
 
-mkdir -p results/final
+NAME=${1:-final}
+mkdir -p results/$NAME
 cp out/false_positive_rate.md out/checker_cases_judge.md out/demo_report_openai.md \
    out/review_eval_test_openai.md out/review_eval_fresh_openai.md out/reading_sheet_fresh_openai.md \
-   out/judge_eval_openai.md out/error_sources_fresh.md out/error_sources_test.md results/final/ 2>/dev/null || true
+   out/judge_eval_openai.md out/error_sources_fresh.md out/error_sources_test.md results/$NAME/ 2>/dev/null || true
 # your own journal's reviews contain your entries' content: they stay in out/ and are NOT copied.
 # Only the error-source summary (numbers + short examples) is copied; read it before committing.
-cp out/error_sources_own.md results/final/ 2>/dev/null || true
-echo; echo "Done. Summaries are in results/final/. Read results/final/error_sources_own.md before committing it."
+cp out/error_sources_own.md results/$NAME/ 2>/dev/null || true
+echo; echo "Done. Summaries are in results/$NAME/. Read results/$NAME/error_sources_own.md before committing it."

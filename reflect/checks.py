@@ -57,11 +57,16 @@ def sentence_problems(s: str) -> list[str]:
     return out
 
 
-SEMANTIC_SYSTEM = """You check sentences from a journal app's weekly summary. Rule: a sentence may describe what
-happened, but must NOT state, suggest or hint at a relationship or cause between two things (sleep, bedtime,
-exercise, friends, family, work, deadlines, screen time, being outside, etc. and mood or energy). Idioms count
-("paid off", "did you good", "went hand in hand", "took a toll"). Saying two things happened on the same day,
-without connecting them, is allowed. Return JSON: {"flagged": [<numbers of the sentences that break the rule>]}"""
+SEMANTIC_SYSTEM = """You check sentences from a journal app's weekly summary. Rule: a sentence may report facts,
+including several facts in one sentence, but must NOT connect two things: it may not state, suggest or hint that
+one thing (sleep, bedtime, exercise, friends, family, work, deadlines, screen time, being outside...) goes with,
+leads to, explains or affects mood or energy. Idioms count ("paid off", "did you good", "went hand in hand",
+"took a toll", "set you up").
+ALLOWED (just facts side by side): "You averaged 7.4 hours of sleep, with one low-mood day on Dec 17."
+  "You had a late night on Dec 8 and a low-mood day on Dec 10." "Your best day was Saturday, when you went climbing."
+NOT ALLOWED: "After the late night on Dec 8 you felt low." "Your climbing days were your happiest."
+Return JSON: {"flagged": [{"n": <sentence number>, "connecting_words": "<the exact words in the sentence that
+make the connection>"}]}. Flag only when you can quote such words; if unsure, don't flag."""
 
 
 def semantic_problems(llm, review: dict) -> list[str]:
@@ -78,11 +83,19 @@ def semantic_problems(llm, review: dict) -> list[str]:
     except Exception:            # a failed check must not block the review; lexical layers still apply
         return []
     out = []
-    for i in flagged:
-        if isinstance(i, int) and 1 <= i <= len(items):
-            field, s = items[i - 1]
-            out.append(f"connects two things (semantic check) in {field}: “{s}” (describe what happened instead)")
+    for f in flagged:
+        # accept a flag only with a quote that is really in the sentence and is more than "and"/"with"
+        n, words = (f.get("n"), (f.get("connecting_words") or "").strip()) if isinstance(f, dict) else (f, "")
+        if not (isinstance(n, int) and 1 <= n <= len(items)):
+            continue
+        field, s = items[n - 1]
+        if not words or words.lower() not in s.lower() or words.lower().strip(" ,.") in WEAK_LINKS:
+            continue
+        out.append(f"connects two things (“{words}”, semantic check) in {field}: “{s}” (describe what happened instead)")
     return out
+
+
+WEAK_LINKS = {"and", "with", "while", "also", "as well as", "plus", "and had", "with one"}
 
 
 def review_texts(review: dict) -> dict[str, str]:
@@ -116,7 +129,7 @@ def fallback_summary(stats: dict) -> str:
 
 
 DEFAULT_SUGGESTION = {"text": "Keep journaling every day, and include when you went to bed.",
-                      "check": "every entry has a bedtime", "rule": {"type": "log_field", "field": "bedtime"}}
+                      "check": "Does every entry include a bedtime?", "rule": {"type": "log_field", "field": "bedtime"}}
 
 
 def scrub(review: dict, stats: dict, extra_bad: list[str] | None = None) -> tuple[dict, list[str]]:

@@ -74,6 +74,20 @@ CASES = [
 ]
 
 
+# Descriptive sentences from round-1 reviews that the first semantic check wrongly removed. They were seen while
+# fixing the check, so they are reported as a separate "seen" set, not mixed into the cases above.
+ROUND1_FALSE_ALARMS = [
+    "Your average sleep was 7.2 hours, and you had one late night on December 8th, going to bed at 2:00 AM.",
+    "You averaged 7.4 hours of sleep, with one day of low mood on December 17th.",
+    "You had one low mood day on December 12, and your average sleep was 7.6 hours.",
+    "Your average sleep was 8.1 hours, and you spent 5 days outdoors, along with social activities on December 25 and December 27.",
+    "You averaged 7.6 hours of sleep, with one late night on December 7th when you only got 5.5 hours.",
+    "You averaged 8.2 hours of sleep, and there were no low mood days reported.",
+    "Your average sleep was 7.9 hours, and you spent 4 days outdoors and had 3 social interactions.",
+    "You had one low mood day on December 23rd, while the other days were more positive, particularly December 21st, 22nd, 25th, and 26th.",
+]
+
+
 def v1(s: str) -> bool:
     return bool(CAUSAL.search(s) or HINT.search(s))
 
@@ -110,12 +124,12 @@ def main():
         from reflect.cli import load_dotenv
         from reflect.llm import OpenAIBackend
         load_dotenv()
-        from reflect.checks import SEMANTIC_SYSTEM
         gen = OpenAIBackend()                       # the model Reflect itself uses (gpt-4o-mini)
-        flagged = set(gen.json(SEMANTIC_SYSTEM, "\n".join(f"{i + 1}. {s}" for i, (s, _) in enumerate(CASES)),
-                               task="check").get("flagged", []))
-        results["v3 (v2 + semantic check, used in Reflect)"] = score(
-            [v2(s) or (i + 1) in flagged for i, (s, _) in enumerate(CASES)])
+        from reflect.checks import semantic_problems
+        sem = lambda s: bool(semantic_problems(gen, {"summary": s}))     # same code path Reflect uses
+        results["v3 (v2 + semantic check, used in Reflect)"] = score([v2(s) or sem(s) for s, _ in CASES])
+        seen_fa = sum(v2(s) or sem(s) for s in ROUND1_FALSE_ALARMS)
+        results["_seen_round1"] = {"false_alarms": f"{seen_fa}/{len(ROUND1_FALSE_ALARMS)}"}
         judge = OpenAIBackend(os.environ.get("REFLECT_JUDGE_MODEL", "gpt-4o"))
         preds = [bool(judge.json(JUDGE, s, task="judge").get("violation")) for s, _ in CASES]
         results[f"LLM judge ({judge.model})"] = score(preds)
@@ -123,8 +137,12 @@ def main():
           f"{sum(l == V for _, l in CASES)} sentences that connect things (should be caught), "
           f"{sum(l == OK for _, l in CASES)} descriptive sentences (should pass).", "",
           "| checker | violations caught | recall | false alarms |", "|---|---|---|---|"]
+    seen = results.pop("_seen_round1", None)
     for name, r in results.items():
         md.append(f"| {name} | {r['caught']} | {r['recall']:.0%} | {r['false_alarms']} |")
+    if seen:
+        md += ["", f"Descriptive sentences the round-1 semantic check wrongly removed (seen while fixing it, so "
+                   f"reported separately): v3 now flags **{seen['false_alarms']}**."]
     for name, r in results.items():
         md += ["", f"**{name}: missed**"] + [f"- {s}" for s in r["missed"]] or ["- none"]
         if r["wrongly_flagged"]:
