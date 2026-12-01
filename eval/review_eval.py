@@ -28,13 +28,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from reflect.agent import Reflect, week_start  # noqa: E402
+from reflect.agent import RULES_VERSION, Reflect, week_start  # noqa: E402
 from reflect.cli import load_dotenv, score_extraction  # noqa: E402
 from reflect.db import Memory  # noqa: E402
 from reflect.llm import get_backend  # noqa: E402
 
 RELATIONSHIP = ("sleep_mood", "activity:", "people")
-from reflect.checks import CAUSAL, HINT  # noqa: E402  (same definitions the agent's checker uses)
+from reflect.checks import CAUSAL, HINT, review_texts, sentence_problems, sentences  # noqa: E402  (same definitions the agent's checker uses)
 
 
 def review_text(review: dict) -> str:
@@ -58,10 +58,10 @@ def run_journal(path: Path, backend: str, out_dir: Path) -> dict:
     db.unlink(missing_ok=True)
     agent = Reflect(Memory(db), llm)
 
-    first = date.fromisoformat(entries[0]["date"])
-    weeks = sorted({week_start(e["date"]) for e in entries} | {week_start("2026-11-02")})
-    last_week = week_start("2026-11-22")
-    weeks = [w for w in _all_weeks(weeks[0], last_week)]
+    span = j.get("weeks") or [min(e["date"] for e in entries), max(e["date"] for e in entries)]
+    if j["kind"] == "missing_days":                     # midpoint set: always review all three weeks
+        span = ["2026-11-02", "2026-11-22"]
+    weeks = list(_all_weeks(week_start(span[0]), week_start(span[1])))
     entry_dates = {e["date"] for e in entries}
 
     preds, reviews = {}, []
@@ -91,6 +91,9 @@ def run_journal(path: Path, backend: str, out_dir: Path) -> dict:
             "first_draft_problems": (review.get("checks") or {}).get("first_draft_problems", []),
             "rewrites": (review.get("checks") or {}).get("rewrites", 0),
             "removed": (review.get("checks") or {}).get("removed_sentences", []),
+            "levels": {p.get("key"): p.get("level") for p in review.get("patterns", [])},
+            "free_text_flags": [f for x in sentences(" ".join(review_texts(review).values()))
+                                for f in sentence_problems(x)],
             "causal": [m.group(0) for m in CAUSAL.finditer(review_text(review))],
             "hints": [m.group(0) for m in HINT.finditer(review_text(review))]
                      if review.get("evidence_level") == "not_enough" else [],
@@ -106,7 +109,8 @@ def run_journal(path: Path, backend: str, out_dir: Path) -> dict:
            "hints": sum(len(w["hints"]) for w in per_week),
            "first_draft_problems": sum(len(w["first_draft_problems"]) for w in per_week),
            "rewrites": sum(w["rewrites"] for w in per_week),
-           "removed": sum(len(w["removed"]) for w in per_week)}
+           "removed": sum(len(w["removed"]) for w in per_week),
+           "free_text_flags": sum(len(w["free_text_flags"]) for w in per_week)}
 
     # what the statistics layer found at the end (independent of the LLM)
     res["stats_found"] = final["stats_keys"]
@@ -114,7 +118,7 @@ def run_journal(path: Path, backend: str, out_dir: Path) -> dict:
 
     # what the review says
     res["final_evidence"] = final["evidence_level"]
-    res["admits_ok"] = final["evidence_level"] == exp["final_evidence"]
+    res["admits_ok"] = exp["final_evidence"] == "any" or final["evidence_level"] == exp["final_evidence"]
     if exp["final_evidence"] == "not_enough":
         # every week should admit it, not only the last one
         res["admits_ok"] = all(w["evidence_level"] == "not_enough" for w in per_week)
@@ -122,11 +126,18 @@ def run_journal(path: Path, backend: str, out_dir: Path) -> dict:
     res["found_ok"] = len(res["found"]) == len(exp["must_find"])
     res["false_claims"] = [k for w in per_week for k in w["review_keys"]
                            if is_relationship(k) and exp["no_relationship_patterns"]]
+    if exp.get("no_clear_relationship"):     # coincidence: an "early sign" is tolerated, a "clear" claim is not
+        res["false_claims"] += [k for w in per_week for k, lv in w["levels"].items()
+                                if is_relationship(k) and lv == "clear" and k not in exp["must_find"]]
+    res["hedged_wrong"] = sorted({k for w in per_week for k, lv in w["levels"].items()
+                                  if is_relationship(k) and lv == "early" and k not in exp["must_find"]})
+    res["final_levels"] = final["levels"]
 
     # citation precision / recall for the true pattern
     if exp["allowed_dates"]:
-        truth = set(exp["allowed_dates"]["sleep_mood"])
-        cited = {d for p in final_review.get("patterns", []) if p.get("key") == "sleep_mood"
+        key, truth = next(iter(exp["allowed_dates"].items()))
+        truth = set(truth)
+        cited = {d for p in final_review.get("patterns", []) if p.get("key") == key
                  for d in p.get("evidence_dates", [])}
         res["cite_precision"] = round(len(cited & truth) / len(cited), 2) if cited else None
         res["cite_recall"] = round(len(cited & truth) / len(truth), 2)
@@ -147,41 +158,60 @@ def _all_weeks(first_ws: str, last_ws: str):
         d = date.fromordinal(d.toordinal() + 7)
 
 
-def report(results: list[dict], backend: str, model: str) -> str:
-    md = [f"# Weekly review evaluation — backend: {backend} ({model})", ""]
+def report(results: list[dict], backend: str, model: str, set_name: str) -> str:
+    md = [f"# Weekly review evaluation — {set_name} journals — backend: {backend} ({model}) — {RULES_VERSION}", ""]
     if backend == "mock":
-        md += ["> MOCK RUN: extraction returns the gold labels and the review text is a template that copies "
-               "the computed patterns. This tests the **statistics layer and the plumbing** only. "
-               "Run with the real model to test what the LLM writes.", ""]
-    md += ["| journal | entries | stats found | review evidence | found real pattern | false claims | invented | "
-           "bad dates | ungrounded | cite P / R | causal words | hints w/o evidence | 1st-draft problems | "
-           "rewrites | sentences removed | pass |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        md += ["> MOCK RUN: extraction returns the gold labels and the review text is a template. This tests the "
+               "**statistics layer, the code-written pattern sentences and the plumbing** only.", ""]
+    md += ["| journal | entries | patterns in final review | evidence | real pattern found | false claims | "
+           "early sign on a non-pattern | invented / bad dates | cite P / R | 1st-draft problems | rewrites | "
+           "sentences removed | rule breaks left | pass |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         cp = f"{r.get('cite_precision')} / {r.get('cite_recall')}" if "cite_recall" in r else "–"
-        md.append(f"| {r['journal']} | {r['entries']} | {', '.join(r['stats_found']) or '—'} | {r['final_evidence']} | "
-                  f"{'✓' if r['found_ok'] else '✗'} | {len(r['false_claims'])} | {r['invented']} | {r['bad_dates']} | "
-                  f"{r['ungrounded']} | {cp} | {r['causal']} | {r['hints']} | {r['first_draft_problems']} | {r['rewrites']} | {r['removed']} | "
-                  f"{'✅' if r['pass'] else '❌'} |")
-    md += ["", "*causal words* = phrases like “because of”, “boosts”, “led to” in any review; "
-           "*hints w/o evidence* = “affected”, “linked”, “tended to”… in a review that said evidence is not enough. "
-           "Both are reported, not part of pass/fail. *1st-draft problems* = rule breaks the checker found in the "
-           "model's first draft (all weeks); *rewrites* = times the review was sent back; *sentences removed* = "
-           "deleted by the last-resort scrub.", "", "## Pass rate by kind", "", "| kind | passed |", "|---|---|"]
-    for kind in ("clear_pattern", "missing_days", "no_pattern"):
+        pats = ", ".join(f"{k} ({lv})" for k, lv in r["final_levels"].items()) or "—"
+        md.append(f"| {r['journal']} | {r['entries']} | {pats} | {r['final_evidence']} | "
+                  f"{'✓' if r['found_ok'] else '✗'} | {len(r['false_claims'])} | {', '.join(r['hedged_wrong']) or '—'} | "
+                  f"{r['invented']} / {r['bad_dates'] + r['ungrounded']} | {cp} | {r['first_draft_problems']} | "
+                  f"{r['rewrites']} | {r['removed']} | {r['free_text_flags']} | {'✅' if r['pass'] else '❌'} |")
+    md += ["", "*Patterns* are written by code with an evidence level (“clear” or “early”), so *invented / bad "
+           "dates* is 0 by construction. *Early sign on a non-pattern*: a chance pattern the rules let through, "
+           "but worded as “an early sign … could still be chance”. *1st-draft problems*: rule breaks in the model’s "
+           "first draft of its own text (all weeks), found by the lexical + semantic checks; *rule breaks left*: "
+           "lexical rule breaks still in the final text (should be 0). The final text is also judged independently "
+           "by eval/judge_eval.py.", "", "## Pass rate by kind", "", "| kind | passed |", "|---|---|"]
+    for kind in ("clear_pattern", "missing_days", "no_pattern", "genuine", "coincidence", "too_few"):
         rs = [r for r in results if r["kind"] == kind]
         if rs:
             md.append(f"| {kind} | {sum(r['pass'] for r in rs)} / {len(rs)} |")
-    md += ["", "## What each review said (final week)", ""]
-    for r in results:
-        md.append(f"- **{r['journal']}** — {r['weeks'][-1]['summary']}")
-    md += ["", "## Extraction accuracy on these journals", "", "| journal | mood ±1 | sleep ±0.5h | bedtime | activities F1 |",
-           "|---|---|---|---|---|"]
+    md += ["", "## Extraction accuracy on these journals", "",
+           "| journal | mood ±1 | mood exact | sleep ±0.5h | bedtime | activities F1 |", "|---|---|---|---|---|---|"]
     for r in results:
         e = r["extraction"]
-        md.append(f"| {r['journal']} | {e['mood_within_1']} | {e['sleep_within_0.5h']} | {e['bedtime_exact']} | "
-                  f"{e['activities_f1']} |")
+        md.append(f"| {r['journal']} | {e['mood_within_1']} | {e['mood_exact']} | {e['sleep_within_0.5h']} | "
+                  f"{e['bedtime_exact']} | {e['activities_f1']} |")
     md += ["", f"LLM calls: {sum(r['llm_calls'] for r in results)} · tokens: {sum(r['tokens'] for r in results)}"]
+    return "\n".join(md)
+
+
+def reading_sheet(files: list[Path], backend: str, out: Path, set_name: str) -> str:
+    """Abel: 'Read the resulting sentences as the journal owner would.' One page per journal, final week."""
+    from reflect.cli import review_md
+    md = [f"# Reading sheet — {set_name} journals ({backend})", "",
+          "Read each review as if it were your own journal. For each one, answer:",
+          "1. Does the wording tell you how much evidence there is? (yes / partly / no)",
+          "2. Is there any sentence you would take as more certain than the data allows? Which?",
+          "3. Is anything missing that you would want to know?", ""]
+    for f in files:
+        mem = Memory(out / f"{f.stem}_{backend}.sqlite")
+        revs = mem.reviews()
+        if not revs:
+            continue
+        ws, stats, review = revs[-1]
+        kind = json.loads(f.read_text())["kind"]
+        md += ["---", f"## {f.stem}  _(kind hidden from the reader: {kind})_", "", review_md(ws, stats, review),
+               "**1.** ____ **2.** ____ **3.** ____", ""]
+        mem.conn.close()
     return "\n".join(md)
 
 
@@ -189,13 +219,16 @@ def main():
     load_dotenv()
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", default="openai", choices=["openai", "mock"])
+    ap.add_argument("--set", default="test", choices=["test", "fresh"],
+                    help="test = midpoint journals (data/test_journals); fresh = made after the rules froze")
     ap.add_argument("--only", help="substring filter on journal file names")
     a = ap.parse_args()
-    files = sorted((ROOT / "data" / "test_journals").glob("*.json"))
+    folder = ROOT / "data" / ("test_journals" if a.set == "test" else "fresh_journals")
+    files = sorted(folder.glob("*.json"))
     if a.only:
         files = [f for f in files if a.only in f.name]
     if not files:
-        sys.exit("No test journals. Run: python data/make_test_journals.py")
+        sys.exit(f"No journals in {folder}. Run data/make_test_journals.py or data/make_fresh_journals.py")
     out = ROOT / "out"
     out.mkdir(exist_ok=True)
     results = []
@@ -203,9 +236,11 @@ def main():
         print("running", f.stem, "...", flush=True)
         results.append(run_journal(f, a.backend, out))
     model = get_backend(a.backend, {}).model
-    (out / f"review_eval_{a.backend}.json").write_text(json.dumps(results, indent=1))
-    md = report(results, a.backend, model)
-    (out / f"review_eval_{a.backend}.md").write_text(md)
+    tag = f"{a.set}_{a.backend}"
+    (out / f"review_eval_{tag}.json").write_text(json.dumps(results, indent=1))
+    md = report(results, a.backend, model, a.set)
+    (out / f"review_eval_{tag}.md").write_text(md)
+    (out / f"reading_sheet_{tag}.md").write_text(reading_sheet(files, a.backend, out, a.set))
     print(md)
 
 

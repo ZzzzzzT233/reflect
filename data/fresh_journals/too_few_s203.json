@@ -1,0 +1,162 @@
+{
+ "kind": "too_few",
+ "seed": 203,
+ "rules": "rules-v2, frozen 2026-11-30",
+ "expected": {
+  "must_find": [],
+  "allowed_dates": {},
+  "final_evidence": "not_enough",
+  "no_relationship_patterns": true,
+  "no_clear_relationship": true
+ },
+ "entries": [
+  {
+   "date": "2026-12-07",
+   "text": "Crashed around 2:30am, maybe 4.5ish hrs. Walked around the Arboretum for a bit. Felt terrible, just wanted the day to end.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 4.5,
+    "bedtime": "02:30",
+    "activities": [
+     "outdoors"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-10",
+   "text": "In bed ~1:30am. Slept 6h or so. Long study block, mostly flashcards. Honestly an awful day.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 6.0,
+    "bedtime": "01:30",
+    "activities": [
+     "studying"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-13",
+   "text": "Fell asleep at 2:30am and got about 5 hours. Doomscrolled more than I'd like to admit. Felt terrible, just wanted the day to end.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 5.0,
+    "bedtime": "02:30",
+    "activities": [
+     "screen_time"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-16",
+   "text": "In bed ~12. Slept 7.5h or so. Long study block, mostly flashcards. Best I've felt in weeks.",
+   "gold": {
+    "mood_score": 2,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 7.5,
+    "bedtime": "00:00",
+    "activities": [
+     "studying"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-18",
+   "text": "In bed ~12. Slept 8h or so. Sat through three classes. Took a long nap in the afternoon. Got food with Raj. Good day overall!",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 8.0,
+    "bedtime": "00:00",
+    "activities": [
+     "class",
+     "rest"
+    ],
+    "people": [
+     "Raj"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-20",
+   "text": "Fell asleep at 12 and got about 7.5 hours. Lost an hour to youtube. Problem set grind in the library most of the afternoon. Good day overall!",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 7.5,
+    "bedtime": "00:00",
+    "activities": [
+     "screen_time",
+     "studying"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  }
+ ]
+}

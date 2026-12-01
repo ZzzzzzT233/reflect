@@ -81,21 +81,19 @@ class MockBackend:
             return json.loads(json.dumps(g))
         if task.startswith("review"):
             data = json.loads(user.split("DATA:\n", 1)[1].split("\n\nYOUR PREVIOUS DRAFT", 1)[0])
-            pats = data["computed_patterns"]
-            enough = bool(pats) and data["data_quality"]["enough_for_patterns"]
             tw = data["this_week"]
             return {
                 "summary": f"[mock] {tw.get('entries', 0)} entries this week"
-                           + (f", avg mood {tw['avg_mood']}" if tw.get("entries") else "")
-                           + ("" if enough else ". Not enough evidence for a pattern yet."),
-                "evidence_level": "enough" if enough else "not_enough",
-                "patterns": [{"key": p["key"], "finding": p["finding"], "evidence_dates": p.get("dates", [])}
-                             for p in pats[:3]] if enough else [],
-                "last_suggestion_check": "[mock] " + (data.get("last_suggestion_followup") or {}).get("summary", "no previous suggestion"),
+                           + (f", average mood {tw['avg_mood']:+.1f}." if tw.get("entries") else ".")
+                           + (" Not enough evidence for a pattern yet." if data["evidence_level"] == "not_enough"
+                              else " See the patterns below."),
+                "last_suggestion_check": "[mock] " + (data.get("last_suggestion_followup") or {}).get("summary", "no previous goal"),
                 "suggestion": {"text": "[mock] Stop deadline work by 00:30 on weeknights.",
                                "check": "bedtime before 01:00 on weeknights",
                                "rule": {"type": "bedtime_before", "time": "01:00", "weeknights_only": True}},
             }
+        if task == "check":
+            return {"flagged": []}
         if task.startswith("question"):
             return {"question": "[mock] Did you manage this week's suggestion today?"}
         if task.startswith("emotion"):

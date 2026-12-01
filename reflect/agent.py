@@ -11,7 +11,7 @@ import random
 from datetime import date, timedelta
 from statistics import mean
 
-from .checks import MAX_REWRITES, find_problems, scrub
+from .checks import MAX_REWRITES, find_problems, scrub, semantic_problems
 from .db import Memory
 
 ACTIVITIES = ["exercise", "studying", "deadline_work", "class", "social", "family_call",
@@ -43,39 +43,31 @@ what is missing, and the user's active goal, ask ONE short follow-up question (m
 that would most help the weekly review. Prefer asking about the active goal if today's entry didn't
 mention it. Return JSON: {"question": "..."}"""
 
-REVIEW_SYSTEM = """You are Reflect, a warm but concrete journal coach writing a student's weekly review.
-Rules:
-- Patterns: ONLY those listed in DATA.computed_patterns (they passed a statistical check). Never invent one,
-  and never turn a single day into a pattern. For each, copy its "key" and cite dates ONLY from its "dates".
-- DATA.observations are simple counts (e.g. a stressor that came up 4 times). You may mention them in the
-  summary, but they are NOT patterns: never put them in "patterns" and they never make evidence "enough".
-- If DATA.computed_patterns is empty, or DATA.data_quality.enough_for_patterns is false, return
-  "patterns": [] and set "evidence_level": "not_enough". Say plainly in the summary that there isn't
-  enough evidence yet for a pattern (and why: too few entries, missing days, or no clear relationship).
-  Otherwise set "evidence_level": "enough".
-- Mood is on a -2..+2 scale: -2 very bad, -1 low, 0 neutral, +1 good, +2 very good. So an average of
-  +1 is a GOOD week, 0 is neutral, below 0 is low. Describe averages accordingly.
-- Patterns are exploratory: say "linked to" / "tended to". Never say or imply cause: avoid "causes",
-  "because of", "led to", "due to", "boosts", "improves your mood", "makes you".
-- When evidence_level is "not_enough", do not hint at ANY relationship either (no "late nights may have
-  affected your mood", no "linked", "related", "tended to"). Just describe what happened and say more
-  entries are needed.
-- Start by checking last week's suggestion using DATA.last_suggestion_followup (be honest, kind, specific).
-- End with exactly ONE small, specific suggestion for next week that the user can verify from their journal.
-  If evidence is not enough, the suggestion can simply be to keep journaling (e.g. include bedtime every day).
-- Plain, friendly English. No therapy jargon. Not medical advice. If any day has risk_flag=true,
-  gently encourage reaching out to someone they trust or a professional.
-Return JSON: {"summary": "2-3 sentences", "evidence_level": "enough" | "not_enough",
-"patterns": [{"key": "<key from computed_patterns>", "finding": "...", "evidence_dates": ["YYYY-MM-DD"]}],
-"last_suggestion_check": "1-2 sentences",
+REVIEW_SYSTEM = """You are Reflect, a warm but concrete journal coach writing the text parts of a weekly review.
+The app itself writes the pattern sentences and the evidence note (DATA.patterns, DATA.evidence_note) and shows
+them under your text. Your job is only the summary, the check-in on last week's goal, and one suggestion.
+Rules for everything you write:
+- Describe what happened this week (number of entries, mood, sleep, notable days) using DATA. Be specific.
+- Do NOT describe any relationship between things (sleep, bedtime, activities, people, stress) and mood or
+  energy, not even as a hint ("after a late night you felt low", "exercise days were better", "seems linked").
+  Relationships are covered only by the app's pattern sentences. You may say "see the patterns below".
+- Never claim cause: no "because of", "led to", "due to", "boosts", "makes you", "improves your mood".
+- Mood is on a -2..+2 scale: -2 very bad, -1 low, 0 neutral, +1 good, +2 very good. An average of +1 is a
+  GOOD week, 0 is neutral, below 0 is low.
+- If DATA.evidence_level is "not_enough", say plainly that there isn't enough evidence for patterns yet.
+- Check-in: use DATA.last_suggestion_followup (rule_check is computed from the data; be honest and kind).
+- Suggestion: exactly ONE small, specific thing for next week that the journal can show. If evidence is not
+  enough, it can simply be to keep journaling (e.g. include bedtime every day).
+- Plain, friendly English. No therapy jargon. Not medical advice. If any day has risk_flag=true, gently
+  encourage reaching out to someone they trust or a professional.
+Return JSON: {"summary": "2-3 sentences", "last_suggestion_check": "1-2 sentences, or empty if there was no goal",
 "suggestion": {"text": "...", "check": "how the journal will show it", "rule": <one rule below>}}
 The suggestion's "rule" must let the app check it from the journal data. Use exactly one of:
   {"type": "bedtime_before", "time": "HH:MM", "weeknights_only": true|false}
   {"type": "sleep_at_least", "hours": <number>}
   {"type": "activity", "activity": <one of %s>, "min_days": <int>}
   {"type": "log_field", "field": "bedtime" | "sleep_hours"}
-  {"type": "none"}   (only if nothing above fits)
-For last_suggestion_check, rely on DATA.last_suggestion_followup.rule_check when it is present.""" % ACTIVITIES
+  {"type": "none"}   (only if nothing above fits)""" % ACTIVITIES
 
 
 # ---------------------------------------------------------------- helpers
@@ -175,8 +167,16 @@ class Reflect:
                                            "activities", "people", "stressors", "risk_flag")}
                      for d, x in week.items()},
         }
+        stats["evidence_level"] = "enough" if patterns else "not_enough"
+        stats["evidence_note"] = evidence_note(quality, patterns)
+        stats["patterns"] = [{"key": p["key"], "level": p["level"], "finding": p["finding"]} for p in patterns]
         review = self.llm.json(REVIEW_SYSTEM, "DATA:\n" + json.dumps(stats), task=f"review:{ws}")
         review = self._check_and_rewrite(review, stats)
+        # facts the reader relies on are attached by code, never taken from the model
+        review["evidence_level"] = stats["evidence_level"]
+        review["evidence_note"] = stats["evidence_note"]
+        review["patterns"] = [{"key": p["key"], "level": p["level"], "finding": p["finding"],
+                               "evidence_dates": p["dates"]} for p in patterns]
         self.mem.save_review(ws, stats, review)
         s = review.get("suggestion") or {}
         if self.scripted_goal:              # evaluation mode: keep a fixed goal so follow-up can be scored
@@ -189,7 +189,7 @@ class Reflect:
     def _check_and_rewrite(self, review: dict, stats: dict) -> dict:
         """Check the draft against the rules in checks.py. If it breaks any, send it back with the list of
         problems (up to MAX_REWRITES times). Anything still wrong is fixed by checks.scrub()."""
-        problems = first = find_problems(review, stats)
+        problems = first = find_problems(review, stats) + semantic_problems(self.llm, review)
         rewrites = 0
         while problems and rewrites < MAX_REWRITES:
             rewrites += 1
@@ -197,10 +197,11 @@ class Reflect:
                     "\n\nThe draft broke these rules:\n- " + "\n- ".join(problems) +
                     "\nRewrite the whole JSON so every problem is fixed. Keep everything that was fine.")
             review = self.llm.json(REVIEW_SYSTEM, user, task=f"review:{stats['week_start']}")
-            problems = find_problems(review, stats)
+            problems = find_problems(review, stats) + semantic_problems(self.llm, review)
         removed = []
         if problems:
-            review, removed = scrub(review, stats)
+            flagged = [p.split("“", 1)[1].rsplit("”", 1)[0] for p in problems if "semantic check" in p and "“" in p]
+            review, removed = scrub(review, stats, extra_bad=flagged)
             problems = find_problems(review, stats)
         review["checks"] = {"first_draft_problems": first, "rewrites": rewrites,
                             "removed_sentences": removed, "final_problems": problems}
@@ -232,6 +233,47 @@ MIN_ENTRIES = 10        # need at least this many entries in total before claimi
 MIN_GROUP = 3           # each side of a comparison needs at least this many days
 P_MAX = 0.05            # permutation-test threshold: how often chance alone gives a gap this big
 N_PERM = 2000
+RULES_VERSION = "rules-v2, frozen 2026-11-30"   # change only with a new version name; evals report it
+
+ACT_LABEL = {"exercise": "exercise", "studying": "studying", "deadline_work": "deadline work",
+             "class": "class", "social": "friends", "family_call": "a family call",
+             "outdoors": "time outdoors", "rest": "rest", "screen_time": "screen time", "chores": "chores"}
+
+
+def render_finding(c: dict) -> str:
+    """Pattern sentences are written by code, not the model, and their wording follows the evidence
+    level: 'clear' = strong test result, at least 5 supporting days and 14+ entries; otherwise 'early'."""
+    n, N, clear = c["numbers"], c["n_entries"], c["level"] == "clear"
+    if c["key"] == "sleep_mood":
+        core = (f"{n['late_low']} of your {n['low_days']} low-mood days came after a late night "
+                f"(bed after 1am or under 6 hours of sleep), compared with {n['other_rate']:.0%} of your other days.")
+        extra = (f" The day before those late nights was usually a day with {ACT_LABEL.get(n['before'], n['before'])} "
+                 f"({n['before_count']} times).") if n.get("before") else ""
+    else:
+        what = "days you saw or talked to someone" if c["key"] == "people" else \
+            f"days with {ACT_LABEL.get(c['key'].split(':', 1)[1], c['key'])}"
+        core = (f"Your mood averaged {n['with']:+.1f} on {what} and {n['without']:+.1f} on other days "
+                f"({n['n_with']} vs {n['n_without']} days, on a -2 to +2 scale).")
+        extra = ""
+    if clear:
+        return (f"{core}{extra} Across {N} entries this has held fairly consistently. "
+                f"It shows the two tend to happen together, not which one drives the other.")
+    return f"An early sign, not a firm pattern yet: {core[0].lower() + core[1:]}{extra} With {N} entries, this could still be chance."
+
+
+def evidence_note(quality: dict, patterns: list[dict]) -> str:
+    """One plain sentence, written by code, telling the reader how much evidence there is."""
+    N = quality["total_entries"]
+    if not quality["enough_for_patterns"]:
+        return (f"Not enough entries for patterns yet: {N} so far, and Reflect needs at least {MIN_ENTRIES} "
+                f"before it looks for any.")
+    if not patterns:
+        return f"No pattern passed Reflect’s check across your {N} entries, so this review doesn’t claim any."
+    clear = sum(p["level"] == "clear" for p in patterns)
+    early = len(patterns) - clear
+    parts = ([f"{clear} fairly clear pattern{'s' if clear > 1 else ''}"] if clear else []) + \
+            ([f"{early} early sign{'s' if early > 1 else ''}"] if early else [])
+    return f"Across your {N} entries, Reflect found {' and '.join(parts)}."
 
 
 def data_quality(history: dict[str, dict], week: list[str]) -> dict:
@@ -244,6 +286,7 @@ def data_quality(history: dict[str, dict], week: list[str]) -> dict:
         "entries_this_week": sum(d in history for d in week),
         "missing_days_this_week": [d for d in week if d not in history],
         "enough_for_patterns": len(dates) >= MIN_ENTRIES,
+        "rules_version": RULES_VERSION,
         "rule": f"patterns need >= {MIN_ENTRIES} entries in total, >= {MIN_GROUP} days on each side of a "
                 f"comparison, and a permutation test p < {P_MAX} divided by the number of comparisons",
     }
@@ -303,11 +346,10 @@ def find_patterns(h: dict[str, dict], min_n: int = MIN_GROUP) -> list[dict]:
                 top = max(causes, key=lambda a: causes[a] * (causes[a] / len(ln_low)) / max(base[a], 1e-9)) \
                     if causes else None
                 out.append({
-                    "key": "sleep_mood",
-                    "finding": f"{len(ln_low)} of {n_low} low-mood days came after a late night "
-                               f"(bed after 01:00 or <6h sleep), vs {sum(l for l, x in zip(late, low) if not x) / (len(dates) - n_low):.0%} of other days"
-                               + (f"; the day before was usually '{top}' ({causes[top]} times)" if top else ""),
-                    "dates": ln_low, "p_value": round(p, 3), "strength": round(obs, 2),
+                    "key": "sleep_mood", "dates": ln_low, "p_value": round(p, 4), "strength": round(obs, 2),
+                    "numbers": {"late_low": len(ln_low), "low_days": n_low,
+                                "other_rate": round(sum(l for l, x in zip(late, low) if not x) / (len(dates) - n_low), 2),
+                                "before": top, "before_count": causes.get(top) if top else None},
                 })
 
     # (b) activities linked to better / worse mood
@@ -321,11 +363,10 @@ def find_patterns(h: dict[str, dict], min_n: int = MIN_GROUP) -> list[dict]:
                 if True:
                     w = [m for m, g in zip(moods, grp) if g]
                     wo = [m for m, g in zip(moods, grp) if not g]
-                    out.append({"key": f"activity:{a}",
-                                "finding": f"Mood averages {mean(w):+.1f} on days with '{a}' vs {mean(wo):+.1f} "
-                                           f"without ({len(w)} vs {len(wo)} days)",
-                                "dates": [d for d, g in zip(dates, grp) if g],
-                                "p_value": round(p, 3), "strength": round(obs / 2, 2)})
+                    out.append({"key": f"activity:{a}", "dates": [d for d, g in zip(dates, grp) if g],
+                                "p_value": round(p, 4), "strength": round(obs / 2, 2),
+                                "numbers": {"with": round(mean(w), 1), "without": round(mean(wo), 1),
+                                            "n_with": len(w), "n_without": len(wo)}})
 
     # (c) time with people
     grp = [bool(h[d]["people"]) for d in dates]
@@ -337,17 +378,21 @@ def find_patterns(h: dict[str, dict], min_n: int = MIN_GROUP) -> list[dict]:
             if True:
                 w = [m for m, g in zip(moods, grp) if g]
                 wo = [m for m, g in zip(moods, grp) if not g]
-                out.append({"key": "people",
-                            "finding": f"Mood averages {mean(w):+.1f} on days you saw or talked to someone vs "
-                                       f"{mean(wo):+.1f} on days you didn't",
-                            "dates": [d for d, g in zip(dates, grp) if g],
-                            "p_value": round(p, 3), "strength": round(obs / 2, 2)})
+                out.append({"key": "people", "dates": [d for d, g in zip(dates, grp) if g],
+                            "p_value": round(p, 4), "strength": round(obs / 2, 2),
+                            "numbers": {"with": round(mean(w), 1), "without": round(mean(wo), 1),
+                                        "n_with": len(w), "n_without": len(wo)}})
 
     # keep only candidates that survive a Bonferroni correction over all comparisons we ran
     alpha = P_MAX / max(1, n_tests)
     out = [c for c in out if c["p_value"] < alpha]
     for c in out:
         c["tests_run"] = n_tests
+        c["alpha"] = round(alpha, 4)
+        c["n_entries"] = len(dates)
+        support = c["numbers"]["late_low"] if c["key"] == "sleep_mood" else c["numbers"]["n_with"]
+        c["level"] = "clear" if (c["p_value"] < alpha / 5 and support >= 5 and len(dates) >= 14) else "early"
+        c["finding"] = render_finding(c)
 
     return sorted(out, key=lambda p: -p["strength"])
 

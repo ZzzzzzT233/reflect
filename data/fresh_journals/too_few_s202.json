@@ -1,0 +1,165 @@
+{
+ "kind": "too_few",
+ "seed": 202,
+ "rules": "rules-v2, frozen 2026-11-30",
+ "expected": {
+  "must_find": [],
+  "allowed_dates": {},
+  "final_evidence": "not_enough",
+  "no_relationship_patterns": true,
+  "no_clear_relationship": true
+ },
+ "entries": [
+  {
+   "date": "2026-12-07",
+   "text": "Crashed around 1:30am, maybe 5.5ish hrs. Laundry, dishes, grocery run. Read two papers for seminar. Felt terrible, just wanted the day to end.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 5.5,
+    "bedtime": "01:30",
+    "activities": [
+     "chores",
+     "studying"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-10",
+   "text": "Crashed around 2am, maybe 6ish hrs. Mostly lazed around. Read two papers for seminar. Called mom. Honestly an awful day.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 6.0,
+    "bedtime": "02:00",
+    "activities": [
+     "rest",
+     "studying"
+    ],
+    "people": [
+     "mom"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-13",
+   "text": "In bed ~1:45am. Slept 5h or so. Walked around the Arboretum for a bit. Cleaned the apartment finally. Felt terrible, just wanted the day to end.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 5.0,
+    "bedtime": "01:45",
+    "activities": [
+     "outdoors",
+     "chores"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-16",
+   "text": "Crashed around half past 10, maybe 9.5ish hrs. Lost an hour to youtube. Laundry, dishes, grocery run. Amazing day, really happy.",
+   "gold": {
+    "mood_score": 2,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 9.5,
+    "bedtime": "22:30",
+    "activities": [
+     "screen_time",
+     "chores"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-18",
+   "text": "Crashed around 11, maybe 8.5ish hrs. Laundry, dishes, grocery run. Lecture + recitation, standard Tuesday-ish stuff. Good day overall!",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 8.5,
+    "bedtime": "23:00",
+    "activities": [
+     "chores",
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-20",
+   "text": "Lights out at 12:15am, got like 7 hours. Lecture + recitation, standard Tuesday-ish stuff. Felt pretty good today.",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 7.0,
+    "bedtime": "00:15",
+    "activities": [
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  }
+ ]
+}

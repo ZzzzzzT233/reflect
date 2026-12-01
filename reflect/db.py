@@ -26,6 +26,13 @@ CREATE TABLE IF NOT EXISTS suggestions (
     check_rule TEXT,                -- JSON: {"check": text, "rule": {...}} (see agent.validate_rule)
     active INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS labels (            -- the user's own answers, entered blind (see app Label tab)
+    date TEXT PRIMARY KEY,
+    mood_score INTEGER,             -- -2..2, NULL = not stated
+    sleep_hours REAL,               -- NULL = not stated
+    bedtime TEXT,                   -- "HH:MM", NULL = not stated
+    labeled_at TEXT NOT NULL
+);
 """
 
 
@@ -83,3 +90,17 @@ class Memory:
         self.conn.execute("INSERT INTO suggestions (week_start, text, check_rule) VALUES (?,?,?)",
                           (week_start, text, json.dumps({"check": check, "rule": rule or {"type": "none"}})))
         self.conn.commit()
+
+    # labels (the user's own ground truth) ----------------------------------
+    def save_label(self, date: str, mood: int | None, sleep: float | None, bedtime: str | None):
+        import time
+        self.conn.execute("INSERT OR REPLACE INTO labels VALUES (?,?,?,?,?)",
+                          (date, mood, sleep, bedtime, time.strftime("%Y-%m-%d %H:%M")))
+        self.conn.commit()
+
+    def labels(self) -> dict[str, dict]:
+        return {d: {"mood_score": m, "sleep_hours": s, "bedtime": b}
+                for d, m, s, b, _ in self.conn.execute("SELECT * FROM labels ORDER BY date")}
+
+    def entries(self) -> dict[str, str]:
+        return dict(self.conn.execute("SELECT date, text FROM entries ORDER BY date"))

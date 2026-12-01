@@ -1,0 +1,552 @@
+{
+ "kind": "coincidence",
+ "seed": 201,
+ "rules": "rules-v2, frozen 2026-11-30",
+ "expected": {
+  "must_find": [],
+  "allowed_dates": {},
+  "final_evidence": "any",
+  "no_relationship_patterns": false,
+  "no_clear_relationship": true
+ },
+ "entries": [
+  {
+   "date": "2026-12-07",
+   "text": "Lights out at 12:30am, got like 6.5 hours. Swam laps after lunch. Took a long nap in the afternoon. Normal day, nothing to report.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 6.5,
+    "bedtime": "00:30",
+    "activities": [
+     "exercise",
+     "rest"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-08",
+   "text": "Fell asleep at 2am and got about 6 hours. Lecture + recitation, standard Tuesday-ish stuff. Kind of a meh, low day.",
+   "gold": {
+    "mood_score": -1,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 6.0,
+    "bedtime": "02:00",
+    "activities": [
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-09",
+   "text": "In bed ~11:30pm. Slept 8h or so. Swam laps after lunch. Doomscrolled more than I'd like to admit. Sat through three classes. Normal day, nothing to report.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 8.0,
+    "bedtime": "23:30",
+    "activities": [
+     "exercise",
+     "screen_time",
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-10",
+   "text": "Crashed around 12:15, maybe 8ish hrs. Sat outside in the sun for a while. Got food with Lena. Felt pretty good today.",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 8.0,
+    "bedtime": "00:15",
+    "activities": [
+     "outdoors"
+    ],
+    "people": [
+     "Lena"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-11",
+   "text": "Crashed around half past midnight, maybe 6.5ish hrs. Mostly lazed around. Read two papers for seminar. Got food with Lena. Fine. Just fine.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 6.5,
+    "bedtime": "00:30",
+    "activities": [
+     "rest",
+     "studying"
+    ],
+    "people": [
+     "Lena"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-12",
+   "text": "In bed ~half past midnight. Slept 7.5h or so. Did a 30 min jog by the river. Walked around the Arboretum for a bit. Lost an hour to youtube. Got food with Raj. Normal day, nothing to report.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 7.5,
+    "bedtime": "00:30",
+    "activities": [
+     "exercise",
+     "outdoors",
+     "screen_time"
+    ],
+    "people": [
+     "Raj"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-13",
+   "text": "Fell asleep at 11pm and got about 8 hours. Sat outside in the sun for a while. Mostly lazed around. Fine. Just fine.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 8.0,
+    "bedtime": "23:00",
+    "activities": [
+     "outdoors",
+     "rest"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-14",
+   "text": "Crashed around 12:15am, maybe 7ish hrs. Lifted at the gym for an hour. Walked around the Arboretum for a bit. Lost an hour to youtube. Called my brother. Fine. Just fine.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 7.0,
+    "bedtime": "00:15",
+    "activities": [
+     "exercise",
+     "outdoors",
+     "screen_time"
+    ],
+    "people": [
+     "my brother"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-15",
+   "text": "In bed ~12. Slept 7.5h or so. Long study block, mostly flashcards. Got food with Kofi. Normal day, nothing to report.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 7.5,
+    "bedtime": "00:00",
+    "activities": [
+     "studying"
+    ],
+    "people": [
+     "Kofi"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-16",
+   "text": "Fell asleep at 12:15am and got about 7 hours. Walked around the Arboretum for a bit. Long study block, mostly flashcards. Called my brother. Fine. Just fine.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 7.0,
+    "bedtime": "00:15",
+    "activities": [
+     "outdoors",
+     "studying"
+    ],
+    "people": [
+     "my brother"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-17",
+   "text": "Lights out at 2:30am, got like 5 hours. Cleaned the apartment finally. Lecture + recitation, standard Tuesday-ish stuff. Felt flat and a bit down.",
+   "gold": {
+    "mood_score": -1,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 5.0,
+    "bedtime": "02:30",
+    "activities": [
+     "chores",
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-18",
+   "text": "Crashed around 12:30am, maybe 7.5ish hrs. Spin class in the morning. Lecture + recitation, standard Tuesday-ish stuff. Got food with Raj. Good day overall!",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 7.5,
+    "bedtime": "00:30",
+    "activities": [
+     "exercise",
+     "class"
+    ],
+    "people": [
+     "Raj"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-19",
+   "text": "Fell asleep at half past 10 and got about 9.5 hours. Lost an hour to youtube. Walked around the Arboretum for a bit. Good day overall!",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 9.5,
+    "bedtime": "22:30",
+    "activities": [
+     "screen_time",
+     "outdoors"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-20",
+   "text": "Crashed around 11:30, maybe 8.5ish hrs. Lecture + recitation, standard Tuesday-ish stuff. Felt pretty good today.",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 8.5,
+    "bedtime": "23:30",
+    "activities": [
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Fell asleep at 12:15am and got about 7 hours. Problem set grind in the library most of the afternoon. Took a long nap in the afternoon. Felt flat and a bit down.",
+   "gold": {
+    "mood_score": -1,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 7.0,
+    "bedtime": "00:15",
+    "activities": [
+     "studying",
+     "rest"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-22",
+   "text": "Fell asleep at 10:30pm and got about 9.5 hours. Did a 30 min jog by the river. Took a long nap in the afternoon. Amazing day, really happy.",
+   "gold": {
+    "mood_score": 2,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 9.5,
+    "bedtime": "22:30",
+    "activities": [
+     "exercise",
+     "rest"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-23",
+   "text": "Lights out at half past 10, got like 8.5 hours. Sat through three classes. Felt terrible, just wanted the day to end.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 8.5,
+    "bedtime": "22:30",
+    "activities": [
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-24",
+   "text": "In bed ~half past midnight. Slept 6.5h or so. Did a 30 min jog by the river. Doomscrolled more than I'd like to admit. Sat through three classes. Normal day, nothing to report.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 6.5,
+    "bedtime": "00:30",
+    "activities": [
+     "exercise",
+     "screen_time",
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-25",
+   "text": "Lights out at 10:30pm, got like 8.5 hours. Sat outside in the sun for a while. Normal day, nothing to report.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 8.5,
+    "bedtime": "22:30",
+    "activities": [
+     "outdoors"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-26",
+   "text": "In bed ~half past 11. Slept 7.5h or so. Went climbing at the bouldering place. Took a long nap in the afternoon. Sat outside in the sun for a while. Normal day, nothing to report.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 7.5,
+    "bedtime": "23:30",
+    "activities": [
+     "exercise",
+     "rest",
+     "outdoors"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-27",
+   "text": "Crashed around 10:30, maybe 9.5ish hrs. Sat outside in the sun for a while. Sat through three classes. Normal day, nothing to report.",
+   "gold": {
+    "mood_score": 0,
+    "emotions": [
+     "neutral"
+    ],
+    "sleep_hours": 9.5,
+    "bedtime": "22:30",
+    "activities": [
+     "outdoors",
+     "class"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  }
+ ]
+}

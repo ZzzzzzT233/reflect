@@ -15,6 +15,7 @@ import streamlit as st
 from reflect.agent import Reflect, week_start
 from reflect.cli import ROOT, load_dotenv, review_md
 from reflect.db import Memory
+from reflect.importer import parse_entries
 from reflect.llm import LLMError, get_backend
 from reflect.privacy import LoggedBackend, forget_day, read_log, wipe
 
@@ -52,7 +53,8 @@ if DEMO:
     st.error("**DEMO MODE**: this shows a synthetic test journal (a fictional student). "
              "No real entries are loaded, and your own journal is not touched.")
 
-tab_today, tab_trends, tab_review, tab_privacy = st.tabs(["Today", "Trends", "Weekly review", "Privacy"])
+tab_today, tab_trends, tab_review, tab_label, tab_privacy = st.tabs(
+    ["Today", "Trends", "Weekly review", "Label", "Privacy"])
 
 # ------------------------------------------------------------------ Today
 with tab_today:
@@ -99,6 +101,28 @@ with tab_today:
         st.dataframe(pd.DataFrame(rows), hide_index=True)
         st.caption(f"{len(ex)} entries so far. Pick an earlier date above to fill in a day you missed.")
 
+    if not DEMO:
+        with st.expander("Import entries written somewhere else"):
+            st.caption("Paste your notes. Start each entry with its date on its own line or at the start of the "
+                       "line, e.g. `2026-11-18:` or `11/18` or `Nov 18`. Each imported entry is read by the model.")
+            pasted = st.text_area("Entries to import", height=200, key="import_text")
+            found = parse_entries(pasted) if pasted.strip() else {}
+            if found:
+                existing = set(agent.mem.entries())
+                overlap = sorted(set(found) & existing)
+                st.write(f"Found **{len(found)}** entries: {', '.join(sorted(found))}")
+                replace = st.checkbox(f"Replace the {len(overlap)} day(s) I already wrote", value=False) if overlap else False
+                todo = {d: t for d, t in found.items() if replace or d not in existing}
+                if st.button(f"Import {len(todo)} entries", disabled=not todo):
+                    bar = st.progress(0.0)
+                    for i, (d, t) in enumerate(sorted(todo.items())):
+                        agent.add_entry(d, t)
+                        bar.progress((i + 1) / len(todo))
+                    st.session_state["flash_today"] = f"Imported {len(todo)} entries."
+                    st.rerun()
+        if st.session_state.get("flash_today"):
+            st.success(st.session_state.pop("flash_today"))
+
     if DEMO:
         with st.expander("Load the 3-week demo journal"):
             st.write("Runs the extractor on 21 synthetic entries (about 30 model calls).")
@@ -138,11 +162,55 @@ with tab_review:
         with st.expander(f"Past review: week of {ws}"):
             st.markdown(review_md(ws, stats, review))
 
+# ------------------------------------------------------------------ Label
+with tab_label:
+    st.markdown("**Label your own entries.** For each entry, write down what *you* know is true. Reflect’s own "
+                "reading is **not shown here**, so it can’t sway you. These labels are used to measure how well "
+                "Reflect reads real entries (`eval/own_journal_eval.py`). They stay on this computer.")
+    entries = agent.mem.entries()
+    labels = agent.mem.labels()
+    if not entries:
+        st.write("No entries yet.")
+    else:
+        st.progress(len(labels) / len(entries), text=f"{len(labels)} of {len(entries)} entries labeled")
+        todo = [d for d in sorted(entries) if d not in labels]
+        pick_from = todo or sorted(entries)
+        d = st.selectbox("Entry", pick_from, format_func=lambda x: x + ("" if x in labels else "  (not labeled)"),
+                         key="label_day")
+        st.info(entries[d])
+        old = labels.get(d, {})
+        moods = ["not sure", -2, -1, 0, 1, 2]
+        c1, c2, c3 = st.columns(3)
+        mood = c1.selectbox("Mood that day (−2 very bad … +2 very good)", moods,
+                            index=moods.index(old["mood_score"]) if old.get("mood_score") is not None else 0,
+                            key=f"lm_{d}")
+        sleep = c2.text_input("Hours slept the night before (blank = not in the entry)",
+                              value="" if old.get("sleep_hours") is None else f"{old['sleep_hours']:g}", key=f"ls_{d}")
+        bed = c3.text_input("Bedtime the night before, HH:MM 24h (blank = not in the entry)",
+                            value=old.get("bedtime") or "", key=f"lb_{d}")
+        st.caption("Label what the entry says (or clearly implies). If the entry doesn’t mention sleep, leave it blank "
+                   "even if you remember: Reflect only sees the text.")
+        err = None
+        try:
+            sleep_v = float(sleep) if sleep.strip() else None
+        except ValueError:
+            err = "Hours slept must be a number, like 6.5"
+        bed_v = bed.strip() or None
+        if bed_v and not (len(bed_v) == 5 and bed_v[2] == ":" and bed_v.replace(":", "").isdigit()):
+            err = "Bedtime must look like 23:30 or 01:15"
+        if err:
+            st.warning(err)
+        if st.button("Save label", type="primary", disabled=bool(err)):
+            agent.mem.save_label(d, None if mood == "not sure" else int(mood), sleep_v, bed_v)
+            st.rerun()
+
 # ------------------------------------------------------------------ Privacy
 with tab_privacy:
+    if st.session_state.get("flash"):
+        st.success(st.session_state.pop("flash"))
     st.subheader("Where your data is")
     st.markdown(
-        f"- **Entries, extracted data, reviews, goals**: one file on this computer, `{DB.name}`.\n"
+        f"- **Entries, extracted data, reviews, goals, your labels**: one file on this computer, `{DB.name}`.\n"
         f"- **Log of everything sent to the model**: `{LOG.name}`, also on this computer.\n"
         "- Both are listed in `.gitignore`, so they are never pushed to GitHub.\n"
         f"- {'This is the **demo** database. Your own journal is in a different file.' if DEMO else 'Demo mode uses a different database, so a demo never shows these entries.'}")
@@ -169,15 +237,18 @@ with tab_privacy:
     dates = sorted(agent.mem.extractions(), reverse=True)
     if dates:
         day = st.selectbox("Delete one day", dates)
-        sure = st.checkbox(f"Yes, delete {day}: the entry, that week’s review, and its API-log lines")
+        sure = st.checkbox(f"Yes, delete {day}: the entry, its label, every review from that week on, the goals "
+                           f"those reviews set, and the API-log lines that carried it")
         if st.button("Delete this day", disabled=not sure):
             res = forget_day(agent.mem, LOG, day)
             st.session_state.pop("last", None)
-            st.success(f"Deleted {day}: {res['entries']} entry, {res['reviews']} review, {res['log_lines']} log lines.")
+            st.session_state["flash"] = (f"Deleted {day}: {res['entries']} entry, {res['labels']} label, "
+                                         f"{res['reviews']} review(s), {res['goals']} goal(s), {res['log_lines']} log lines.")
             st.rerun()
     confirm = st.text_input("Delete EVERYTHING in this database and the API log. Type DELETE to confirm.")
     if st.button("Delete everything", disabled=confirm != "DELETE"):
         res = wipe(agent.mem, LOG)
         st.session_state.pop("last", None)
-        st.success(f"Deleted {res['entries']} entries, {res['reviews']} reviews and {res['log_lines']} log lines.")
+        st.session_state["flash"] = (f"Deleted {res['entries']} entries, {res['reviews']} reviews, "
+                                     f"{res['suggestions']} goals, {res['labels']} labels and {res['log_lines']} log lines.")
         st.rerun()

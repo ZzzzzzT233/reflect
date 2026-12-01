@@ -1,0 +1,167 @@
+{
+ "kind": "too_few",
+ "seed": 201,
+ "rules": "rules-v2, frozen 2026-11-30",
+ "expected": {
+  "must_find": [],
+  "allowed_dates": {},
+  "final_evidence": "not_enough",
+  "no_relationship_patterns": true,
+  "no_clear_relationship": true
+ },
+ "entries": [
+  {
+   "date": "2026-12-07",
+   "text": "Crashed around half past 2, maybe 4.5ish hrs. Mostly lazed around. Honestly an awful day.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 4.5,
+    "bedtime": "02:30",
+    "activities": [
+     "rest"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-10",
+   "text": "Crashed around 2:30, maybe 5.5ish hrs. Sat outside in the sun for a while. Called my brother. Felt terrible, just wanted the day to end.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 5.5,
+    "bedtime": "02:30",
+    "activities": [
+     "outdoors"
+    ],
+    "people": [
+     "my brother"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-13",
+   "text": "Crashed around 2:30am, maybe 4.5ish hrs. Long study block, mostly flashcards. Got food with Ana. Honestly an awful day.",
+   "gold": {
+    "mood_score": -2,
+    "emotions": [
+     "sadness"
+    ],
+    "sleep_hours": 4.5,
+    "bedtime": "02:30",
+    "activities": [
+     "studying"
+    ],
+    "people": [
+     "Ana"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-16",
+   "text": "Lights out at 12, got like 8 hours. Sat outside in the sun for a while. Cleaned the apartment finally. Got food with Lena. Good day overall!",
+   "gold": {
+    "mood_score": 1,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 8.0,
+    "bedtime": "00:00",
+    "activities": [
+     "outdoors",
+     "chores"
+    ],
+    "people": [
+     "Lena"
+    ],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-18",
+   "text": "Fell asleep at 10:30pm and got about 9 hours. Sat through three classes. Lost an hour to youtube. Amazing day, really happy.",
+   "gold": {
+    "mood_score": 2,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 9.0,
+    "bedtime": "22:30",
+    "activities": [
+     "class",
+     "screen_time"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  },
+  {
+   "date": "2026-12-20",
+   "text": "Fell asleep at 11 and got about 8.5 hours. Problem set grind in the library most of the afternoon. Laundry, dishes, grocery run. Amazing day, really happy.",
+   "gold": {
+    "mood_score": 2,
+    "emotions": [
+     "joy"
+    ],
+    "sleep_hours": 8.5,
+    "bedtime": "23:00",
+    "activities": [
+     "studying",
+     "chores"
+    ],
+    "people": [],
+    "stressors": [],
+    "highlights": [],
+    "suggestion_followup": {
+     "mentioned": false,
+     "followed": null,
+     "evidence": ""
+    },
+    "risk_flag": false
+   }
+  }
+ ]
+}

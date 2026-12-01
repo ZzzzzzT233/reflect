@@ -89,9 +89,10 @@ def review_md(ws: str, stats: dict, review: dict) -> str:
     if obs:
         lines.append("**Observations** (counts, not patterns): " + "; ".join(o["finding"] for o in obs))
         lines.append("")
-    lines.append("**Patterns**")
+    lines.append(f"**Patterns** (written by the app, not the model) · _{review.get('evidence_note', '')}_")
     for p in review.get("patterns", []):
-        lines.append(f"- {p.get('finding')} _({', '.join(p.get('evidence_dates', []))})_")
+        tag = "fairly clear" if p.get("level") == "clear" else "early sign"
+        lines.append(f"- [{tag}] {p.get('finding')} _({', '.join(p.get('evidence_dates', []))})_")
     s = review.get("suggestion") or {}
     lines += ["", f"**Suggestion for next week:** {s.get('text', '')}  ",
               f"_How we’ll check:_ {s.get('check', '')}", ""]
@@ -180,14 +181,28 @@ def cmd_review(args):
 
 def cmd_delete(args):
     res = forget_day(Memory(PERSONAL_DB), PERSONAL_LOG, args.date)
-    print(f"Deleted {args.date}: {res['entries']} entry, {res['reviews']} review, {res['log_lines']} API-log lines.")
+    print(f"Deleted {args.date}: {res['entries']} entry, {res['labels']} label, {res['reviews']} review(s), "
+          f"{res['goals']} goal(s), {res['log_lines']} API-log lines.")
 
 
 def cmd_wipe(args):
     if not args.yes:
         sys.exit("This deletes your whole journal and API log. Re-run with --yes to confirm.")
     res = wipe(Memory(PERSONAL_DB), PERSONAL_LOG)
-    print(f"Deleted {res['entries']} entries, {res['reviews']} reviews, {res['log_lines']} API-log lines.")
+    print(f"Deleted {res['entries']} entries, {res['reviews']} reviews, {res['suggestions']} goals, "
+          f"{res['labels']} labels, {res['log_lines']} API-log lines.")
+
+
+def cmd_import(args):
+    from .importer import parse_entries
+    found = parse_entries(Path(args.file).read_text(encoding="utf-8"))
+    agent = personal_agent(args.backend)
+    existing = set(agent.mem.entries())
+    todo = {d: t for d, t in found.items() if args.replace or d not in existing}
+    print(f"Found {len(found)} entries; importing {len(todo)} (skipping {len(found) - len(todo)} days already written).")
+    for d, t in sorted(todo.items()):
+        x, _ = agent.add_entry(d, t)
+        print(f"{d}  mood {x['mood_score']:+d}  sleep {x.get('sleep_hours')}  bed {x.get('bedtime')}")
 
 
 def cmd_log(args):
@@ -214,6 +229,9 @@ def main(argv=None):
     p.set_defaults(fn=cmd_delete)
     p = sub.add_parser("wipe", help="delete your whole journal and API log"); p.add_argument("--yes", action="store_true")
     p.set_defaults(fn=cmd_wipe)
+    p = sub.add_parser("import", help="import entries written elsewhere (see reflect/importer.py)")
+    p.add_argument("file"); p.add_argument("--replace", action="store_true"); p.add_argument("--backend", default="openai")
+    p.set_defaults(fn=cmd_import)
     p = sub.add_parser("log", help="show what was sent to the model API"); p.add_argument("-n", type=int, default=20)
     p.add_argument("--show", action="store_true", help="also print the text that was sent"); p.set_defaults(fn=cmd_log)
     args = ap.parse_args(argv)

@@ -60,26 +60,45 @@ def _touches_day(rec: dict, d: str) -> bool:
 
 
 def forget_day(mem, log_path: str | Path, d: str) -> dict:
-    """Delete one day: entry, extraction, every saved review that used it, and matching API-log lines."""
+    """Delete one day and everything derived from it:
+      - the entry, its extraction and its label
+      - every saved review from that week on (each later review's statistics used all history up to it)
+      - the goals those reviews set
+      - API-log lines that carried that day's text or data, and every review call from that week on
+      - the deleted goals' text inside other log lines is replaced with [deleted goal]
+    Then VACUUM, so the deleted rows don't stay in the database file's free pages."""
     c = mem.conn
+    ws = _week_start(d)
+    goals = [g for (g,) in c.execute("SELECT text FROM suggestions WHERE week_start >= ?", (ws,))]
     n_entry = c.execute("DELETE FROM entries WHERE date=?", (d,)).rowcount
     c.execute("DELETE FROM extractions WHERE date=?", (d,))
-    # that week's review, plus any later review whose statistics or text mention this day
-    n_rev = c.execute("DELETE FROM reviews WHERE week_start=? OR stats LIKE ? OR review LIKE ?",
-                      (_week_start(d), f"%{d}%", f"%{d}%")).rowcount
+    n_label = c.execute("DELETE FROM labels WHERE date=?", (d,)).rowcount
+    n_rev = c.execute("DELETE FROM reviews WHERE week_start >= ? OR stats LIKE ? OR review LIKE ?",
+                      (ws, f"%{d}%", f"%{d}%")).rowcount
+    n_goal = c.execute("DELETE FROM suggestions WHERE week_start >= ?", (ws,)).rowcount
     c.commit()
+    c.execute("VACUUM")
     recs = read_log(log_path)
-    keep = [r for r in recs if not _touches_day(r, d)]
+    keep = []
+    for r in recs:
+        t = r.get("task", "")
+        if _touches_day(r, d) or (t.startswith("review:") and t.split(":", 1)[1] >= ws):
+            continue
+        for g in goals:
+            if g and g in r.get("sent", ""):
+                r["sent"] = r["sent"].replace(g, "[deleted goal]")
+        keep.append(r)
     if recs:
         Path(log_path).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in keep), encoding="utf-8")
-    return {"entries": n_entry, "reviews": n_rev, "log_lines": len(recs) - len(keep)}
+    return {"entries": n_entry, "labels": n_label, "reviews": n_rev, "goals": n_goal,
+            "log_lines": len(recs) - len(keep)}
 
 
 def wipe(mem, log_path: str | Path) -> dict:
-    """Delete everything: all entries, extractions, reviews, goals, and the API log."""
+    """Delete everything: all entries, extractions, reviews, goals, labels, and the API log."""
     c = mem.conn
     counts = {t: c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
-              for t in ("entries", "extractions", "reviews", "suggestions")}
+              for t in ("entries", "extractions", "reviews", "suggestions", "labels")}
     for t in counts:
         c.execute(f"DELETE FROM {t}")
     c.commit()
