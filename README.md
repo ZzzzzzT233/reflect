@@ -67,26 +67,64 @@ cp .env.example .env                 # paste your OpenAI key into .env
 
 ## Evaluation
 
-All results are in `results/`. `results/final/` is written by `./run_final_eval.sh`, and `results/2026-11-1*` are from the midpoint.
+All results are in `results/`. The final evaluation (`./run_final_eval.sh <name>`) was run twice:
 
-| Question | How | Result |
+- `results/round1/`: first run after freezing the statistics rules.
+- `results/round2/`: after fixing the problems round 1 found in the **model-written text** (see below). The statistics rules (`rules-v2`) did not change between rounds.
+
+`results/2026-11-1*` are from the midpoint.
+
+| Question | How | Result (round 2) |
 |---|---|---|
-| Does a review report real patterns and only those? | `eval/review_eval.py`: 9 midpoint journals (`--set test`) + 9 **fresh** journals made after the rules froze (`--set fresh`): genuine pattern, coincidence, too few entries | _[final run]_ |
-| How often do the frozen rules claim a pattern that isn't there? | `eval/false_positive_rate.py`: 500 random journals per kind, gold labels, unseen seeds | no-pattern journals: **2.8%** (95% CI 1.7–4.6%), and only **0.2%** as “fairly clear”. Coincidence: 3.6% / 0.4%. Too few entries: 0%. A genuine pattern is found 75.6% of the time (48% as “fairly clear”) |
-| What does the lexical checker miss? | `eval/checker_cases.py`: 22 adversarial sentences that connect things + 18 that don't | midpoint keyword checker caught **6/22**; + co-mention rule **12/22**; 0/18 false alarms. Semantic layer and judge: _[final run]_ |
-| Is the final text supported? (independent of the checker) | `eval/judge_eval.py`: a different model and prompt labels every sentence supported / unsupported / overstated | _[final run]_ |
-| Where do end-to-end errors come from? | `eval/error_sources.py`: (1) extraction vs labels, (2) patterns from the model's extractions vs from the labels, (3) sentences the judge rejected, model vs code | _[final run]_ |
-| Does it work on real entries? | `eval/own_journal_eval.py`: my own journal, labeled blind in the app | _[final run]_ (one person, a few weeks: illustrative only) |
+| Does a review report real patterns and only those? | `eval/review_eval.py`: 9 midpoint journals (`--set test`) + 9 **fresh** journals made after the rules froze (`--set fresh`): genuine pattern, coincidence, too few entries | midpoint journals **9/9**. Fresh: coincidence **3/3** and too few **3/3** (no pattern claimed), genuine **1/3** (found once, as an early sign; missed twice). No false claims in any of the 18 |
+| How often do the frozen rules claim a pattern that isn't there? | `eval/false_positive_rate.py`: 500 random journals per kind, gold labels, unseen seeds | no-pattern journals: **2.8%** (95% CI 1.7–4.6%), and only **0.2%** as “fairly clear”. Coincidence: 3.6% / 0.4%. Too few entries: 0%. A genuine pattern is found **75.6%** of the time (48% as “fairly clear”), so missing 2 of 3 fresh genuine journals is low, but within chance |
+| What does the lexical checker miss? | `eval/checker_cases.py`: 22 adversarial sentences that connect things + 18 that don't | keywords **6/22**; + co-mention rule **12/22**; + semantic check **22/22** with 1/18 false alarms. The independent judge (gpt-4o) also caught 22/22 but with 5/18 false alarms |
+| Is the final text supported? (independent of the checker) | `eval/judge_eval.py`: a different model and prompt labels every sentence | model's text: **4 of 318** sentences unsupported, 0 overstated (round 1: 19 of 252 unsupported, 3 overstated). Code's pattern sentences: 5 of 74 not accepted, see below |
+| Where do end-to-end errors come from? | `eval/error_sources.py`: (1) extraction vs labels, (2) patterns from the model's extractions vs from the labels, (3) sentences the judge rejected, model vs code | synthetic journals: 0 extraction errors on mood (±1), sleep and bedtime, so no pattern changed. On my own journal, extraction was the main error source (next section) |
+| Does it work on real entries? | `eval/own_journal_eval.py`: my own journal, labeled blind in the app | see [My own journal](#my-own-journal) (one person, 23 entries: illustrative only) |
 | Goal follow-up | demo journal with a scripted goal (`python -m reflect.cli demo`) | midpoint: 52% → 76% |
 | Can deleted data come back? | `tests/test_core.py` | deleting a day removes the entry, its label, every later review and goal, and its API-log lines; the raw database file no longer contains the text (after VACUUM) |
 
 At the midpoint, false patterns were estimated at 4/50 (8%). That small sample's 95% interval is 3–19%. With 500 fresh journals and the rules frozen, the rate is 2.8%, and almost all of those come out as “early sign … could still be chance”, not as a firm pattern.
 
-**Reading test (Abel's suggestion).** `out/reading_sheet_fresh_openai.md` shows each fresh journal's final review as its owner would see it, with three questions:
+**Round 1 → round 2 (model-written text only).** Round 1 showed three problems:
+
+- The semantic check removed many harmless sentences: 92 sentences across the reviews, for example “You averaged 7.4 hours of sleep, with one day of low mood on December 17th.” Almost every week used both rewrites.
+- The model chose its own words for the week's mood, and the judge disputed them (an average of +0.43 described as “generally good”). It also sometimes gave wrong dates or counts.
+- The fallback goal check, “every entry has a bedtime”, read like a claim.
+
+Fixes:
+
+- The semantic check now must quote the words that connect two things. Listing facts side by side, joined only by “and” or “with”, is allowed.
+- Code computes the mood phrase (`mood_word`) and the lists of dates (low-mood days, late nights, best days). The model may only use those.
+- Goal checks are written as questions.
+
+Result: sentences removed went from 92 to 1, and unsupported model sentences from 19/252 to 4/318. The 8 harmless sentences that round 1 wrongly removed are kept as a separate “seen while fixing” set in `checker_cases.py` (now 1/8 flagged), so they don't inflate the main score.
+
+**What the judge still rejects.**
+
+- *Model text (4).* All four are the mood phrase, which the model quoted awkwardly (“an average mood of 'a neutral week'”). The judge also disagreed with where the cut-offs are (it called −0.14 not neutral). The phrase is defined by code, so this is a wording and definition issue, not an invented fact.
+- *Code text (5).* The judge rejects pattern sentences whose numbers span the whole history (for example “6 of your 6 low-mood days…”), because it is shown only the current week. It also calls a correctly labeled “early sign” overstated. I recomputed these sentences from the stored extractions and they are correct (an early sign after 14 entries, “fairly clear” after 21), so I count them as judge errors. They are still reported, not removed.
+
+**Reading test (Abel's suggestion).** `results/round2/reading_sheet_fresh_openai.md` shows each fresh journal's final review as its owner would see it, with three questions:
 
 - Does the wording convey how much evidence there is?
 - Does any sentence sound more certain than the data allows?
 - Is anything missing?
+
+### My own journal
+
+23 entries from my own journal (written outside the app since mid-November), imported into the app and labeled blind in the **Label** tab (mood, hours slept, bedtime, without seeing the model's values). Only counts are committed (`results/round2/error_sources_own.md`).
+
+| | result |
+|---|---|
+| Mood: model vs my label | exact on 11/23, within ±1 on 21/23. The model read my mood **lower** than I did on 9 entries and higher on 3 |
+| Hours slept | agreed on 22/23 (my entries rarely give a number of hours; on 22 neither of us found one) |
+| Bedtime | agreed on 3/23. On the other 20 I left it blank but the model gave a time. All 20 entries mention going to bed, but only 6 give a clock time, so most of these are the model turning vague wording into a time. I am checking each one (`out/own_bedtime_check.md`, private) |
+| Patterns | from the model's extractions: “seeing people” (**fairly clear**) and “rest” (early sign). From my labels: **none**. Swapping in my mood labels alone removes both, so the “fairly clear” pattern came from extraction error, not from my journal |
+| Judge | model text 2/25 not accepted, code text 1/17 |
+
+This is the clearest example of John's point: the statistics were computed correctly, and the result was still wrong, because the inputs were. On synthetic journals, where entries state mood plainly, extraction was perfect. On real entries, mood is implied, not stated, and the model and I disagreed often enough to create a “fairly clear” pattern. The tolerance of ±1 used in the extraction metrics hides this; exact agreement (11/23) is the more honest number for real entries.
 
 ## Privacy
 
@@ -105,8 +143,10 @@ At the midpoint, false patterns were estimated at 4/50 (8%). That small sample's
 ## Limitations
 
 - The statistics are simple comparisons over a few weeks of one person's data. Even with the frozen rules, about 3% of random journals produce an “early sign” that isn't real.
-- Wording is constrained, not proven. The lexical layers miss paraphrases (12/22 caught), the semantic layer is itself a model, and the judge can be wrong. Rejected sentences are listed in `out/judge_eval_*.md` for a person to read.
-- Extraction errors propagate: a misread bedtime can create or hide a pattern. `eval/error_sources.py` measures how often this happened.
+- Wording is constrained, not proven. The lexical layers miss paraphrases (12/22 caught), the semantic layer is itself a model (it varies between runs: 0/18 false alarms in round 1, 1/18 in round 2), and the judge can be wrong. Rejected sentences are listed in `results/round2/judge_eval_openai.md` for a person to read.
+- Round 2 fixed problems that round 1 exposed on the same journals, so round 2's prose numbers are not fully independent of the fixes. The statistics numbers are, because those rules were frozen before either round.
+- Extraction errors propagate. On my own journal the model's mood readings created a “fairly clear” pattern that my own labels do not support (see [My own journal](#my-own-journal)). A next step would be to show the extracted mood next to each entry so the owner can correct it, and to compute patterns only from confirmed values.
+- The model sometimes turns vague wording (“went to bed late”) into an exact bedtime.
 - The personal-use part is one person over a few weeks. It shows how the system behaves on real entries, including weeks with too little data. It is not evidence that any pattern holds in general.
 - Not medical advice. If an entry suggests a crisis, the app suggests reaching out to someone you trust or a professional.
 
